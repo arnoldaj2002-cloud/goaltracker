@@ -1293,11 +1293,11 @@ tr.total td { font-weight: 700; background: var(--bg); }
   var FB = null, fbWait = null, listUnsub = null, gameUnsub = null, LIST = [], pubTimer = null, liveStopArmed = false, liveStopTimer = null, viewTeam = 'H', meta = null, liveSent = '';
   var COURT_LINES = '<line class="c-line" x1="0" y1="10" x2="300" y2="10"/><rect class="c-goal" x="132" y="1" width="36" height="9"/><path class="c-line" d="M60,10 A72,72 0 0 0 132,82 L168,82 A72,72 0 0 0 240,10"/><path class="c-line c-dash" d="M24,10 A108,108 0 0 0 132,118 L168,118 A108,108 0 0 0 276,10"/><line class="c-line" x1="144" y1="94" x2="156" y2="94"/><text class="c-txt" x="150" y="78" text-anchor="middle">6 m</text><text class="c-txt" x="160" y="92">7 m</text><text class="c-txt" x="176" y="115">9 m</text>';
   function arr(x) { if (!x) return []; if (Array.isArray(x)) return x.filter(Boolean); return Object.keys(x).map(function (k) { return x[k]; }); }
+  var fbAuthWait = null;
   function fbInit(needAuth) {
     if (!FB_CONFIG) return Promise.reject(new Error('nicht eingerichtet'));
-    if (fbWait && (!needAuth || (FB && FB.uid))) return fbWait;
-    fbWait = (async function () {
-      var base = 'https://www.gstatic.com/firebasejs/10.14.1/';
+    var base = 'https://www.gstatic.com/firebasejs/10.14.1/';
+    if (!fbWait) fbWait = (async function () {
       if (!FB) {
         var app = await import(base + 'firebase-app.js');
         var rt = await import(base + 'firebase-database.js');
@@ -1306,16 +1306,21 @@ tr.total td { font-weight: 700; background: var(--bg); }
         rt.onValue(rt.ref(FB.db, '.info/serverTimeOffset'), function (s) { FB.offset = s.val() || 0; });
         rt.onValue(rt.ref(FB.db, '.info/connected'), function (s) { FB.online = !!s.val(); renderExtras(); });
       }
-      if (needAuth && !FB.uid) {
-        var au = await import(base + 'firebase-auth.js');
-        var auth = au.getAuth(FB.app);
-        if (auth.authStateReady) await auth.authStateReady();
-        if (!auth.currentUser) await au.signInAnonymously(auth);
-        FB.uid = auth.currentUser.uid;
-      }
       return FB;
     })().catch(function (e) { fbWait = null; throw e; });
-    return fbWait;
+    if (!needAuth) return fbWait;
+    /* Nur EINE Anmeldung gleichzeitig: sonst entsteht bei schnellem Tippen nach „Live starten“ eine zweite anonyme Kennung und Firebase lehnt alles ab */
+    if (!fbAuthWait) fbAuthWait = fbWait.then(async function (f) {
+      if (!f.uid) {
+        var au = await import(base + 'firebase-auth.js');
+        var auth = au.getAuth(f.app);
+        if (auth.authStateReady) await auth.authStateReady();
+        if (!auth.currentUser) await au.signInAnonymously(auth);
+        f.uid = auth.currentUser.uid;
+      }
+      return f;
+    }).catch(function (e) { fbAuthWait = null; throw e; });
+    return fbAuthWait;
   }
   function genId() { var c = 'abcdefghjkmnpqrstuvwxyz23456789', s = ''; for (var i = 0; i < 8; i++) s += c.charAt(Math.floor(Math.random() * c.length)); return s; }
   function liveUrl() { return location.href.split('#')[0].split('?')[0] + '?z=' + S.live.id; }
