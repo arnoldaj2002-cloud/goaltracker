@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c6b4f"><meta name="application-name" content="GoalTracker"><meta name="version" content="1.3.2"><meta name="description" content="Handball-Torzähler: Spiele mitzählen und live ansehen"><meta property="og:type" content="website"><meta property="og:site_name" content="GoalTracker"><meta property="og:locale" content="de_DE"><meta property="og:title" content="GoalTracker – Handball live ansehen"><meta property="og:description" content="Spiele live mitverfolgen und mitzählen"><meta property="og:url" content="https://arnoldaj2002-cloud.github.io/goaltracker/"><meta property="og:image" content="https://arnoldaj2002-cloud.github.io/goaltracker/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="GoalTracker"><meta name="apple-mobile-web-app-status-bar-style" content="default"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c6b4f"><meta name="application-name" content="GoalTracker"><meta name="version" content="1.3.3"><meta name="description" content="Handball-Torzähler: Spiele mitzählen und live ansehen"><meta property="og:type" content="website"><meta property="og:site_name" content="GoalTracker"><meta property="og:locale" content="de_DE"><meta property="og:title" content="GoalTracker – Handball live ansehen"><meta property="og:description" content="Spiele live mitverfolgen und mitzählen"><meta property="og:url" content="https://arnoldaj2002-cloud.github.io/goaltracker/"><meta property="og:image" content="https://arnoldaj2002-cloud.github.io/goaltracker/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="GoalTracker"><meta name="apple-mobile-web-app-status-bar-style" content="default"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
 <title>Torzähler Handball</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
@@ -423,6 +423,7 @@ tr.total td { font-weight: 700; background: var(--bg); }
         <li><b>Live beenden</b> nimmt das Spiel aus der Liste.</li>
         <li>Nur dieses Handy kann das Spiel steuern. Die Browserdaten nicht löschen.</li>
         <li>Ohne Internet zählst du normal weiter. Sobald wieder Netz da ist, wird alles nachgesendet.</li>
+        <li><b>Neues Spiel:</b> Egal ob über „Spiel abschließen“, „Neues Spiel beginnen“ oder „Spiel anlegen“ auf der Startseite – die Live-Übertragung wird vom alten Spiel getrennt. Zuschauer sehen den Endstand noch 48 Stunden. Für das neue Spiel tippst du wieder auf „Live-Übertragung starten“ und schickst den neuen Link.</li>
       </ul>
     </details>
 
@@ -712,7 +713,7 @@ tr.total td { font-weight: 700; background: var(--bg); }
   var MISSNAME = {}; MISS.forEach(function (m) { MISSNAME[m[0]] = m[1]; });
   var POSNAME = {L:'Links',HL:'Halblinks',M:'Mitte',HR:'Halbrechts',R:'Rechts'};
   var KEY = 'torzaehler-v1';
-  var VERSION = '1.3.2', VERSION_DATE = '27.11.2026';
+  var VERSION = '1.3.3', VERSION_DATE = '03.12.2026';
   var FB_CONFIG = {"apiKey":"AIzaSyCfTNJIWwUvcZCbFzW39auRzkgU_9MoGVY","authDomain":"goaltracker-b0bd2.firebaseapp.com","databaseURL":"https://goaltracker-b0bd2-default-rtdb.europe-west1.firebasedatabase.app","projectId":"goaltracker-b0bd2","storageBucket":"goaltracker-b0bd2.firebasestorage.app","messagingSenderId":"466673267446","appId":"1:466673267446:web:512afb5f483f9a7a2f72d7"};
   document.getElementById('ver').textContent = 'GoalTracker · Version ' + VERSION + ' · ' + VERSION_DATE;
   var $ = function (id) { return document.getElementById(id); };
@@ -1234,6 +1235,16 @@ tr.total td { font-weight: 700; background: var(--bg); }
     var keep = true;
     try { keep = window.confirm('Kader vom letzten Spiel übernehmen?\n\nOK = Spieler beider Mannschaften behalten\nAbbrechen = Kader leeren'); } catch (e) {}
     if (!keep) { S.roster = { H: [], G: [] }; S.names = { H: {}, G: {} }; S.prof = { H: null, G: null }; sel = null; }
+  }
+  /* Vor einem neuen Spiel: letzten Stand senden und Live vom alten Spiel trennen, damit Zuschauer den Endstand behalten */
+  async function detachLive() {
+    if (!(S.live && S.live.on)) return null;
+    clearTimeout(pubTimer);
+    var sent = true; try { sent = await publishNow(); } catch (e) { sent = false; }
+    S.live = null; return sent;
+  }
+  function liveDetachedMsg(sent) {
+    $('liveMsg').textContent = 'Die Live-Übertragung vom letzten Spiel wurde getrennt: Zuschauer sehen dort den Endstand noch 48 Stunden. Für das neue Spiel bitte „Live-Übertragung starten“ tippen – es gibt einen neuen Link.' + (sent === false ? ' Hinweis: Der letzte Stand konnte nicht mehr gesendet werden.' : '');
   }
   async function closeGame() {
     var wasLive = !!(S.live && S.live.on), sent = true;
@@ -1791,13 +1802,18 @@ tr.total td { font-weight: 700; background: var(--bg); }
     else if (S.live && S.live.on) schedulePublish();
     if (location.hash === '#gt-test') window.__GT = { snapshot: function () { return snapshot(0); }, fakeWatch: function (v, m) { if (!watching) ADMIN = S; watching = true; watchId = 'test'; meta = m; viewTeam = 'H'; S = normalize(v); S.team = 'H'; view = 'watch'; render(); } };
   }
-  $('goAdmin').onclick = function () {
+  $('goAdmin').onclick = async function () {
+    var wasLive = false, sent = null;
     if (!watching && S.timer.phase === 'finished' && (S.events.length || (S.oppGoals || []).length)) {
       var r = res('H'), g = res('G'), ok = true;
       try { ok = window.confirm('Das letzte Spiel ist beendet (' + TN('H') + ' ' + (S.mult ? r.m : r.g) + ' : ' + (S.mult ? g.m : g.g) + ' ' + TN('G') + ').\n\nOK = Neues Spiel beginnen (das alte bleibt in „Meine Spiele“)\nAbbrechen = beendetes Spiel weiter ansehen und korrigieren'); } catch (e) {}
-      if (ok) { archiveCurrent(); S.gid = null; S.events = []; S.oppGoals = []; S.pens = []; S.oppK = 0; S.timer = defTimer(S.timer.len); sel = null; pos = null; askKeepRoster(); save(); }
+      if (ok) {
+        wasLive = !!(S.live && S.live.on); sent = await detachLive();
+        archiveCurrent(); S.gid = null; S.events = []; S.oppGoals = []; S.pens = []; S.oppK = 0; S.timer = defTimer(S.timer.len); sel = null; pos = null; askKeepRoster(); save();
+      }
     }
     setView('setup');
+    if (wasLive) liveDetachedMsg(sent);
   };
   $('goWatch').onclick = function () { openList(); };
   $('btnHome').onclick = function () { view = 'home'; render(); };
@@ -1827,17 +1843,22 @@ tr.total td { font-weight: 700; background: var(--bg); }
     S.live = null; save(); render();
   };
 
-  $('btnReset').onclick = function () {
+  $('btnReset').onclick = async function () {
     if (!resetArmed) {
       resetArmed = true; render();
       resetTimer = setTimeout(function () { resetArmed = false; render(); }, 4000);
       return;
     }
     clearTimeout(resetTimer); resetArmed = false;
+    var wasLive = !!(S.live && S.live.on);
+    $('btnReset').disabled = true;
+    var sent = await detachLive();
+    $('btnReset').disabled = false;
     archiveCurrent(); S.gid = null;
     S.events = []; S.oppGoals = []; S.pens = []; S.oppK = 0; S.timer = defTimer(S.timer.len); sel = null; pos = null;
     askKeepRoster();
     save(); render(); say('Neues Spiel bereit.');
+    if (wasLive) liveDetachedMsg(sent);
   };
 
   /* Spielbericht als PDF und Excel */
